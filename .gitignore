@@ -1,0 +1,34 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Android build output
+app/build/
+*.apk
+*.aab
+*.apks
+*.dex
+*.class
+
+# signing keys - never commit these
+app/keystore/
+*.keystore
+*.jks
+
+# runtime state and logs
+bridge/.state.json
+*.log
+
+# dependencies (the project has none today, but keep it clean)
+node_modules/
+
+# editors / IDEs
+.idea/
+.vscode/
+*.iml
+*.swp
+
+docs/blog.md
+docs/social.md

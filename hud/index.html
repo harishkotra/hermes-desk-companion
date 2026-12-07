@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23070a10'/%3E%3Cpath d='M8 2l6 6-6 6-6-6z' fill='%235ef2c4'/%3E%3C/svg%3E">
+<title>HERMES // desk companion</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-status="offline">
+  <canvas id="fx"></canvas>
+  <div class="scanlines"></div>
+  <div class="vignette"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="sigil">◆</span>
+      <span class="name">HERMES</span>
+      <span class="slash">//</span>
+      <span class="tagline">desk companion</span>
+    </div>
+    <div class="status" id="statusChip" data-state="offline">
+      <span class="dot"></span>
+      <span id="statusText">OFFLINE</span>
+    </div>
+    <button class="sound" id="soundBtn" aria-label="toggle sound">♪</button>
+    <div class="clock" id="clock">--:--</div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" id="stage">
+      <div class="stage-glow" id="stageGlow"></div>
+
+      <canvas id="pet" width="420" height="420"></canvas>
+
+      <div class="lifetime">
+        <div class="life"><b id="lSessions">0</b><span>SESSIONS</span></div>
+        <div class="life"><b id="lTokens">0</b><span>TOKENS</span></div>
+        <div class="life"><b id="lTools">0</b><span>TOOL CALLS</span></div>
+        <div class="life"><b id="lDays">0</b><span>ACTIVE DAYS</span></div>
+      </div>
+
+      <div class="life-caption">
+        <canvas id="spark" height="30"></canvas>
+        <span id="lifeCaption">since –</span>
+      </div>
+
+      <div class="taskline">
+        <div class="task" id="task">connecting to hermes<span class="dots">…</span></div>
+        <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <div class="card-label">TODAY <span class="card-sub" id="todayDate"></span></div>
+        <div class="stat-grid">
+          <div class="stat"><span class="k">SESSIONS</span><span class="v" id="tSessions">0</span></div>
+          <div class="stat"><span class="k">TOKENS</span><span class="v" id="tTokens">0</span></div>
+          <div class="stat"><span class="k">TOOL CALLS</span><span class="v" id="tTools">0</span></div>
+          <div class="stat"><span class="k">MESSAGES</span><span class="v" id="tMessages">0</span></div>
+        </div>
+        <canvas id="chart" height="58"></canvas>
+      </section>
+
+      <section class="card">
+        <div class="card-label">MODELS <span class="card-sub">lifetime tokens</span></div>
+        <ul class="bars" id="models"></ul>
+      </section>
+
+      <section class="card">
+        <div class="card-label">TOP TOOLS <span class="card-sub">lifetime calls</span></div>
+        <div class="chips" id="tools"></div>
+      </section>
+
+      <section class="card recent-card">
+        <div class="card-label">RECENT <span class="card-sub" id="queueSub"></span></div>
+        <ul id="recent" class="recent-list"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="tickerbar">
+    <span class="ticker-glyph" id="tickerGlyph">▸</span>
+    <div class="ticker" id="ticker">connecting…</div>
+    <span class="conn" id="conn">●</span>
+  </footer>
+
+  <div class="banner" id="banner"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
