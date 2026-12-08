@@ -10,6 +10,13 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 PORT="${PORT:-8080}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+# optional local secrets (API keys for the other machines)
+if [ -f "$ROOT/bridge/.env" ]; then
+  set -a
+  . "$ROOT/bridge/.env"
+  set +a
+fi
+
 # 1. bridge
 if ! curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
   if [ -f "$ROOT/bridge/server.js" ]; then

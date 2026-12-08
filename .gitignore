@@ -1,8 +1,12 @@
-# macOS
+# macOS / OS junk
 .DS_Store
 .AppleDouble
 .LSOverride
 ._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
 
 # Android build output
 app/build/
@@ -11,24 +15,66 @@ app/build/
 *.apks
 *.dex
 *.class
+local.properties
+.gradle/
 
 # signing keys - never commit these
 app/keystore/
 *.keystore
 *.jks
 
+# secrets and local environment
+.env
+.env.*
+!.env.example
+bridge/.env
+bridge/.env.*
+*.pem
+*.key
+
 # runtime state and logs
 bridge/.state.json
 *.log
+*.pid
+*.sock
 
-# dependencies (the project has none today, but keep it clean)
+# dependencies and caches
 node_modules/
+.npm/
+.yarn/
+.pnpm-store/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# local agent workspaces (not part of the build)
+.agents/
+.claude/
+.opencode/
+.codex/
+.cursor/
+.warp/
 
 # editors / IDEs
 .idea/
 .vscode/
 *.iml
 *.swp
+*.swo
 
+# build and scratch artifacts
+build/
+dist/
+coverage/
+*.zip
+*.tar.gz
+
+# marketing drafts (not part of the build)
 docs/blog.md
-docs/social.md
+docs/x-thread.md
+docs/linkedin.md
+docs/video-script.md
+
+# nested local checkouts (separate repos cloned inside this one)
+/hackathon-project/

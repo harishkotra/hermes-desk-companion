@@ -1,6 +1,6 @@
 # HERMES // desk companion
 
-A live, always-on HUD for the Hermes AI agent, running on a Meta Portal 10-inch smart display. It turns a dead smart display into a desk companion: a pixel portrait of me that reacts to what the agent is doing, a dashboard built from the real data Hermes stores in `~/.hermes`, and a small synthesized meme-sound soundboard.
+A live, always-on HUD for the Hermes AI agent, running on a Meta Portal 10-inch smart display. It turns a dead smart display into a desk companion: a pixel portrait of me that reacts to what the agent is doing, a dashboard built from the real data Hermes stores in `~/.hermes`, a virtual office where recent conversations walk around, and a small synthesized meme-sound soundboard.
 
 ![The HUD running on a Meta Portal](docs/screenshot.png)
 
@@ -17,6 +17,80 @@ A live, always-on HUD for the Hermes AI agent, running on a Meta Portal 10-inch 
 - **Sound** – synthesized desi meme stingers: auto-rickshaw horn on job start, tabla on tool calls, dhol + shehnai + temple bell on completion, sad wah-wah on failure, telephone "trring" when the bridge disconnects. Mutable from the header.
 
 No cloud, no accounts, no subscriptions: everything runs on your own machine and talks to your own device.
+
+---
+
+## Virtual office
+
+`/office/` is a second view of the same data, built for ambient presence: a Gather-style top-down office where every recent Hermes conversation is a little person walking around.
+
+![The virtual office on the Portal](docs/office.png)
+
+![The m1-mac-mini room](docs/office-m1.png)
+
+- **One character per conversation** – recent sessions are deduped by title and capped at 12 per machine, plus the gateway itself as “Hermes”. Subagents get a `↳` prefix.
+- **A room per machine** – agents arrive tagged with their site; each machine gets its own room, palette and tab with a live count (`m4-mac-mini`, `m1-mac-mini`, `cloud`…). Swipe left/right on the room or tap a tab to switch, and the rooms auto-rotate every 25 seconds when left alone.
+- **Every runtime is a character** – Claude Code, OpenCode and Pi join Hermes in the room (each machine can run several), each with its own hat and a coloured stripe on its name tag.
+- **They live in the room** – agents wander, sit at desks to work, lounge on the sofa, grab coffee, stand by the plants and the whiteboard. Working agents glow mint and keep their current task in a speech bubble.
+- **Tap an agent** – a card shows its model, source, tokens, tool calls and when it was last seen.
+- **Same stream, no extra dependencies** – one canvas fed by the same `/events` SSE payload; no sprites, no fonts, no npm packages. The HUD links to the office and the office links back to the HUD.
+
+The office is deliberately minimal so it can be tuned once it is on the Portal: room layout, palette and agent behaviour all live in `office/app.js`.
+
+### Multiple machines
+
+The bridge on the Portal’s host aggregates the other Hermes machines over Tailscale/LAN. There are two ways to expose a machine.
+
+**1. Hermes API server (preferred).** The gateway already runs one at `127.0.0.1:8642` – OpenAI-compatible plus `GET /api/sessions`, protected by `API_SERVER_KEY`. It only listens on localhost by default, so on that machine add this to `~/.hermes/config.yaml` and restart the gateway:
+
+```yaml
+platforms:
+  api_server:
+    enabled: true
+    extra:
+      host: 0.0.0.0
+      port: 8642
+```
+
+(or set `API_SERVER_HOST=0.0.0.0`). Make sure the port is reachable – on a cloud host that usually means a firewall/security-group rule. Then put the keys in `bridge/.env` on the office host:
+
+```sh
+M1_API_SERVER_KEY=…
+CLOUD_API_SERVER_KEY=…
+```
+
+`bridge/sources.json` already points each machine at `http://<host>:8642/api/sessions` and reads those variables (restart the bridge after changing them).
+
+**2. peer.js (any machine).** If you would rather not expose the gateway, run the tiny peer instead:
+
+```sh
+# on the other machine (needs Node + ~/.hermes)
+curl -fsS http://100.77.188.3:8080/peer.js -o peer.js
+SITE_NAME=m1-mac-mini node peer.js          # serves http://0.0.0.0:8091/agents
+```
+
+and point the peer entry at it:
+
+```json
+{ "id": "m1", "name": "m1-mac-mini", "url": "http://100.127.40.40:8091", "kind": "remote" }
+```
+
+A peer with an empty `url` is shown as a dimmed room waiting for an endpoint; an unreachable peer is shown as offline. `peer.js` accepts `PORT`, `SITE_NAME`, `SITE_ID`, `SITE_COLOR`, `SITE_KIND`, `HERMES_HOME` and `PEER_TOKEN` (bearer auth).
+
+### Every agent on the machine
+
+The office also reads the other agent runtimes installed on the same machine, so a room is a cross-section of the whole AI stack, not just Hermes:
+
+| Runtime | Source | What is read |
+| --- | --- | --- |
+| Claude Code | `~/.claude/projects/**/*.jsonl` | model, project, tool names, timestamps, token counts, subagent sidechains |
+| OpenCode | `~/.local/share/opencode/opencode.db` | title, model, directory, token counts, timestamps |
+| Pi | `~/.pi/agent/sessions/**/*.jsonl` | model changes, token usage, timestamps |
+| Orca | `orca agent list --json` | workspace, underlying agent, kind, state, timestamps |
+
+Each runtime gets its own look in the room – a hat and a coloured stripe on the name tag (Claude: beret, OpenCode: visor, Pi: propeller cap, Hermes: antenna, Orca: dorsal fin) – and remote machines can contribute their own runtimes through `/agents`.
+
+Adapters are small: put a file in `bridge/agents/` exporting `{ runtime, agents() }` and register it in `bridge/agents/index.js`. They must read metadata only (names, models, tool names, timestamps, token counts), never message bodies, and cap how many characters they contribute.
 
 ---
 
@@ -43,8 +117,12 @@ flowchart LR
 | Component | Responsibility |
 | --- | --- |
 | `bridge/hermes.js` | Reads `~/.hermes` (SQLite + gateway state) and builds a snapshot |
-| `bridge/server.js` | Serves the HUD, merges live hook events, streams state over SSE, exposes the event API |
+| `bridge/server.js` | Serves the HUD and the office, merges live hook events, streams state over SSE, exposes the event API |
+| `bridge/sources.js` | Polls the other machines and caches their agent rosters |
+| `bridge/agents/` | Adapters for the other local runtimes (Claude Code, OpenCode, Pi) |
+| `bridge/peer.js` | Standalone agent endpoint to run on another Hermes machine |
 | `hud/` | The interface: dashboard, canvas character, chart, sound engine |
+| `office/` | The virtual office: room, agent characters, canvas engine |
 | `app/` | Native Android kiosk app (WebView, fullscreen, home screen, endpoint probing) |
 | `hermes-hook.sh` | Publishes lifecycle events from the agent to the bridge |
 | `ship.sh` / `unship.sh` | Deploy / revert on the device |
@@ -167,13 +245,21 @@ Sound is muted/unmuted with the ♪ button (persisted in `localStorage`). In the
 │       └── BootReceiver.java
 ├── bridge/
 │   ├── server.js         HTTP + SSE + event API
-│   └── hermes.js         ~/.hermes snapshot
+│   ├── hermes.js         ~/.hermes snapshot
+│   ├── sources.js        peers, rooms, polling
+│   ├── sources.json      which machines to show
+│   ├── agents/           adapters: claude, opencode, pi
+│   └── peer.js           tiny agent endpoint for other machines
 ├── hud/
 │   ├── index.html
 │   ├── style.css
 │   ├── app.js            dashboard, character, sound engine
 │   └── hk-pixels.png
-├── docs/                 blog, social copy, screenshot
+├── office/
+│   ├── index.html
+│   ├── style.css
+│   └── app.js            room, agents, pathfinding, canvas engine
+├── docs/                 blog, social copy, screenshots
 ├── hermes-hook.sh
 ├── ship.sh / unship.sh
 ├── keepalive.sh / install-keepalive.sh
@@ -251,7 +337,10 @@ curl -X POST http://127.0.0.1:8080/event \
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/` | the HUD |
+| GET | `/office/` | the virtual office |
 | GET | `/events` | SSE stream of the merged state |
+| GET | `/agents` | local agent roster (the peer endpoint) |
+| GET | `/peer.js` | the standalone peer script, ready to copy to another machine |
 | GET | `/snapshot` (`/state`) | current state as JSON |
 | POST | `/event` | send an event |
 | POST | `/reset` | clear live hook events |
@@ -290,11 +379,13 @@ The signing key is intentionally outside `app/build/` so rebuilds stay installab
 | Setting | Where | Default |
 | --- | --- | --- |
 | Bridge port | `PORT` env | `8080` |
+| Peer port | `PORT` env when running `peer.js` | `8091` |
+| Machines in the office | `OFFICE_SOURCES` env or `bridge/sources.json` | local only |
 | Hermes home | `HERMES_HOME` env | `~/.hermes` |
 | Home screen | `NO_HOME=1 ./ship.sh` | enabled |
-| Tailscale URL | `URLS` in `MainActivity.java` | `http://100.64.49.75:8080` |
+| Portal URL | `URLS` in `MainActivity.java` | Tailscale → LAN → USB |
 
-If this machine's Tailscale address changes, update `URLS` and rebuild.
+The kiosk tries, in order: this machine's Tailscale address (`http://100.77.188.3:8080/office/`), its LAN address (`http://192.168.68.50:8080/office/`), then the USB tunnel (`http://127.0.0.1:8080/office/`). If a Tailscale or LAN address changes, update `URLS` and rebuild.
 
 ---
 
@@ -323,7 +414,9 @@ If this machine's Tailscale address changes, update `URLS` and rebuild.
 Good places to start:
 
 - `hud/app.js` – rendering, animations, sounds
+- `office/app.js` – the virtual office: room, characters, pathfinding
 - `bridge/hermes.js` – what is read from `~/.hermes`
+- `bridge/agents/` – adapters for the other agent runtimes
 - `bridge/server.js` – event API and SSE
 - `app/` – the Android shell
 
@@ -332,12 +425,24 @@ Good places to start:
 - **More visualizations**: weekly heatmap, cost per day, top projects by repo path, tool-call latency, kanban board view.
 - **More characters/expressions**: sprite packs, mood that decays over time, "boss mode" headphones during long jobs.
 - **More event sources**: MQTT, a `hermes-hook` installed as a native Hermes plugin, GitHub Actions webhooks, cron jobs.
-- **Control, not just display**: tap to approve/deny a pending tool call, pause/resume a job, send a prompt to the agent.
+- **Cross-room visits**: agents walk from one machine's room to another when they work on the same project, plus a shared meeting room.
+- **Agent families**: draw subagent trees explicitly – children spawn beside the parent and split off when the parent delegates.
+- **Runtime scoreboard**: a wall board per room with counts, tokens and "currently working" per runtime.
+- **Control, not just display**: tap to approve/deny a pending tool call, pause/resume a job, or send a prompt to an agent through its API server.
+- **Replay**: scrub through today's sessions and watch the office rewind.
 - **Multi-device**: several Portals subscribed to the same bridge (the API already supports N clients).
 - **Better networking**: mDNS discovery of the bridge, configurable endpoints from the device UI.
-- **Themes**: light mode, amber CRT, e-ink style, seasonal palettes.
-- **Voice**: use the Portal mic to talk to Hermes, and the speaker for TTS replies.
+- **Themes**: light mode, amber CRT, e-ink style, seasonal palettes, day/night lighting.
+- **Voice**: use the Portal mic to talk to an agent, and the speaker for TTS replies.
 - **Packaging**: prebuilt APK releases via CI, a Homebrew formula for the bridge, a Docker image.
-- **Testing**: unit tests for the bridge snapshot and the event reducer.
+- **Testing**: unit tests for the bridge snapshot, the agent adapters and the event reducer.
 
 PRs are welcome – keep changes small, match the existing style (no build step for the HUD, no npm dependencies for the bridge), and include a screenshot or a short clip for UI changes.
+
+---
+
+<div align="center">
+
+Built by <a href="https://harishkotra.me">Harish Kotra</a> · <a href="https://dailybuild.xyz">Checkout my other builds</a>
+
+</div>

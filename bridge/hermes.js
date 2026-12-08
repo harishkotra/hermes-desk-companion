@@ -283,17 +283,98 @@ function readState() {
   return out;
 }
 
+/* ---------- agents (one character per recent conversation) ---------- */
+
+const AGENT_LIMIT = 12;
+const AGENT_WINDOW = 7 * 86400; // a week of conversations as the office roster
+
+function readAgents() {
+  const out = [];
+  const now = Math.floor(Date.now() / 1000);
+  const db = openDb(STATE_DB);
+  if (!db) return out;
+
+  try {
+    const rows = db
+      .prepare(
+        `select id, title, last_activity_description, source, model, parent_session_id,
+                started_at, last_activity_at, message_count, tool_call_count,
+                input_tokens, output_tokens
+           from sessions
+          where ended_at is null
+            and coalesce(last_activity_at, started_at) > ?
+          order by coalesce(last_activity_at, started_at) desc
+          limit 150`
+      )
+      .all(now - AGENT_WINDOW);
+
+    const seen = new Set();
+    for (const r of rows) {
+      const name = String(r.title || r.last_activity_description || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!name) continue; // untitled cron noise stays out of the office
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue; // the same conversation re-opened many times
+      seen.add(key);
+
+      const last = r.last_activity_at || r.started_at;
+      out.push({
+        id: r.id,
+        name,
+        kind: r.parent_session_id ? 'subagent' : 'session',
+        parentId: r.parent_session_id || null,
+        state: now - last < 180 ? 'working' : now - last < 3600 ? 'idle' : 'away',
+        model: r.model || '',
+        source: r.source || '',
+        task: r.last_activity_description || '',
+        tokens: (r.input_tokens || 0) + (r.output_tokens || 0),
+        tools: r.tool_call_count || 0,
+        messages: r.message_count || 0,
+        startedAt: r.started_at * 1000,
+        lastActivity: last * 1000,
+      });
+      if (out.length >= AGENT_LIMIT) break;
+    }
+  } catch {
+    /* db busy or schema changed */
+  } finally {
+    db.close();
+  }
+
+  return out;
+}
+
 /* ---------- public ---------- */
 
 function snapshot() {
   const gateway = readGateway();
   const state = readState();
   const kanban = readKanban();
+  const agents = readAgents();
+
+  if (gateway.running) {
+    agents.unshift({
+      id: 'gateway',
+      name: 'Hermes',
+      kind: 'gateway',
+      parentId: null,
+      state: 'idle',
+      model: '',
+      source: 'gateway',
+      task: gateway.platforms.length ? 'gateway · ' + gateway.platforms.join(', ') : 'gateway online',
+      tokens: 0,
+      tools: 0,
+      messages: 0,
+      startedAt: Date.now(),
+      lastActivity: Date.now(),
+    });
+  }
 
   let status = gateway.running ? 'online' : 'offline';
   if (state.active && state.active.fresh) status = 'working';
 
-  return { ...state, gateway, kanban, status, updatedAt: Date.now() };
+  return { ...state, agents, gateway, kanban, status, updatedAt: Date.now() };
 }
 
 module.exports = { snapshot, HOME };

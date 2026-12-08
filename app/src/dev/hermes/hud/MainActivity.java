@@ -23,8 +23,9 @@ import java.net.URI;
  */
 public class MainActivity extends Activity {
     private static final String[] URLS = {
-        "http://100.64.49.75:8080", // this machine over Tailscale
-        "http://127.0.0.1:8080",    // fallback: adb reverse over USB
+        "http://100.77.188.3:8080/office/", // this machine over Tailscale
+        "http://192.168.68.50:8080/office/", // this machine on the same Wi-Fi
+        "http://127.0.0.1:8080/office/",    // fallback: adb reverse over USB
     };
 
     private WebView web;

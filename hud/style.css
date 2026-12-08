@@ -87,6 +87,22 @@ body.shake .layout { animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both; 
 
 .sound.muted { color: var(--dim-2); }
 
+.office-link {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-decoration: none;
+  background: rgba(8, 12, 18, 0.6);
+}
+.office-link:hover { color: var(--mint); border-color: rgba(94, 242, 196, 0.45); }
+
 .clock { font-size: 20px; letter-spacing: 2px; color: var(--dim); font-variant-numeric: tabular-nums; }
 
 /* ---------- layout ---------- */

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>HERMES // virtual office</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230d1117'/%3E%3Crect x='3' y='4' width='10' height='8' rx='1' fill='%235ef2c4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="office"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="sigil">◆</span>
+      <span class="name">HERMES</span>
+      <span class="slash">//</span>
+      <span class="tagline">virtual office</span>
+    </div>
+    <div class="right">
+      <span class="pill" id="agentCount">0 agents</span>
+      <span class="pill conn" id="conn" data-state="connecting"><i></i><b>connecting</b></span>
+      <a class="pill link" href="/">↩ HUD</a>
+    </div>
+  </header>
+
+  <div class="rooms" id="rooms"></div>
+
+  <div class="hint" id="hint">swipe to change rooms · tap an agent for details</div>
+
+  <section class="card" id="card" hidden>
+    <button class="card-x" id="cardX" aria-label="close">×</button>
+    <div class="card-name" id="cardName">agent</div>
+    <div class="card-sub" id="cardSub">–</div>
+    <div class="card-task" id="cardTask">–</div>
+    <dl class="card-grid">
+      <div><dt>model</dt><dd id="cardModel">–</dd></div>
+      <div><dt>source</dt><dd id="cardSource">–</dd></div>
+      <div><dt>tokens</dt><dd id="cardTokens">–</dd></div>
+      <div><dt>tools</dt><dd id="cardTools">–</dd></div>
+      <div><dt>seen</dt><dd id="cardSeen">–</dd></div>
+    </dl>
+  </section>
+
+  <div class="offline" id="offline" hidden>reconnecting to the office…</div>
+
+  <script src="app.js"></script>
+</body>
+</html>

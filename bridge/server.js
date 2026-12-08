@@ -12,9 +12,12 @@ const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
 const hermes = require('./hermes');
+const sources = require('./sources');
+const agentSources = require('./agents');
 
 const PORT = Number(process.env.PORT || 8080);
 const HUD_DIR = path.join(__dirname, '..', 'hud');
+const OFFICE_DIR = path.join(__dirname, '..', 'office');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -78,10 +81,62 @@ function apply(evt) {
 
 /* ---------- merged snapshot ---------- */
 
+const HERMES_RUNTIME = { id: 'hermes', name: 'Hermes', color: '#5ef2c4' };
+
+function tagLocal(list) {
+  const s = sources.self;
+  return list.map((a) => ({ ...a, site: s.id, siteName: s.name, siteColor: s.color }));
+}
+
+function buildAgents(snap) {
+  const agents = snap.agents.map((a) => ({ ...a, runtime: HERMES_RUNTIME }));
+  if (live.job) {
+    const lastTool = live.job.tools[live.job.tools.length - 1];
+    agents.unshift({
+      id: 'live-' + live.job.id,
+      name: live.job.task,
+      kind: 'live',
+      parentId: null,
+      state: 'working',
+      model: live.job.model || '',
+      source: 'hook',
+      runtime: HERMES_RUNTIME,
+      task: lastTool ? `${lastTool.name}${lastTool.detail ? ' · ' + lastTool.detail : ''}` : live.job.task,
+      tokens: live.job.tokens || 0,
+      tools: live.job.tools.length,
+      messages: 0,
+      startedAt: live.job.startedAt,
+      lastActivity: Date.now(),
+    });
+  }
+  let local = [];
+  try {
+    local = agentSources.list();
+  } catch {
+    local = [];
+  }
+  return tagLocal(agents.concat(local));
+}
+
 function merged() {
   const snap = hermes.snapshot();
+  const agents = buildAgents(snap).concat(sources.remoteAgents());
+  const counts = {};
+  const byRuntime = new Map();
+  for (const a of agents) {
+    counts[a.site] = (counts[a.site] || 0) + 1;
+    const r = a.runtime;
+    if (!r) continue;
+    const hit = byRuntime.get(r.id);
+    if (hit) hit.count++;
+    else byRuntime.set(r.id, { ...r, count: 1 });
+  }
+  const sites = sources.sites().map((s) => ({ ...s, agents: counts[s.id] || 0 }));
   return {
     ...snap,
+    agents,
+    sites,
+    runtimes: [...byRuntime.values()],
     status: live.job ? 'working' : snap.status,
     job: live.job,
     lastJob: live.lastJob,
@@ -152,11 +207,12 @@ function readBody(req, cb) {
   req.on('end', () => cb(body));
 }
 
-function serveStatic(res, pathname) {
+function serveStatic(res, pathname, baseDir) {
   let rel = decodeURIComponent(pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
-  const file = path.normalize(path.join(HUD_DIR, rel));
-  if (!file.startsWith(HUD_DIR)) {
+  const root = baseDir || HUD_DIR;
+  const file = path.normalize(path.join(root, rel));
+  if (!file.startsWith(root)) {
     res.writeHead(403);
     res.end('forbidden');
     return;
@@ -181,6 +237,11 @@ const server = http.createServer((req, res) => {
 
   if (p === '/events' && req.method === 'GET') return sse(req, res);
   if ((p === '/state' || p === '/snapshot') && req.method === 'GET') return json(res, merged());
+  if (p === '/agents' && req.method === 'GET') {
+    const snap = hermes.snapshot();
+    return json(res, { site: sources.self, agents: buildAgents(snap), updatedAt: Date.now() });
+  }
+  if (p === '/peer.js' && req.method === 'GET') return serveStatic(res, '/peer.js', __dirname);
   if (p === '/health') return json(res, { ok: true, uptime: process.uptime(), clients: clients.size });
 
   if (p === '/event') {
@@ -210,9 +271,15 @@ const server = http.createServer((req, res) => {
     return json(res, { ok: true });
   }
 
+  if (p === '/office' || p.startsWith('/office/')) {
+    const rel = p.slice('/office'.length) || '/';
+    return serveStatic(res, rel, OFFICE_DIR);
+  }
+
   serveStatic(res, p);
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[hermes-hud] bridge on http://0.0.0.0:${PORT}  hermes=${hermes.HOME}`);
+  console.log(`[hermes-hud] bridge on http://0.0.0.0:${PORT}  hermes=${hermes.HOME}  sources=${sources.FILE}`);
+  sources.start();
 });

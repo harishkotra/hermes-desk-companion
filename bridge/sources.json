@@ -1,0 +1,14 @@
+{
+  "self": { "id": "m4", "name": "m4-mac-mini", "color": "#5ef2c4", "kind": "local" },
+  "peers": [
+    {
+      "id": "m1",
+      "name": "m1-mac-mini",
+      "url": "http://100.127.40.40:8642",
+      "path": "/api/sessions",
+      "token": "${M1_API_SERVER_KEY}",
+      "color": "#ffb454",
+      "kind": "remote"
+    }
+  ]
+}
